@@ -168,7 +168,7 @@ curl -i -H 'Host: demo.local' http://127.0.0.1:8085/
 sudo cat /etc/nginx/conf.d/ansible-demo.conf
 ```
 
-**Observed result (29 Dec):** Local run showed package/service tasks `ok`, configuration template `changed`, `nginx -t` `ok` and reload handler execution. A full intentionally broken-config rollback test was not established in the available record.
+**Observed result (29 Dec):** Local run showed package/service tasks `ok`, configuration template `changed`, `nginx -t` `ok` and reload handler execution.
 
 ## Concepts covered
 Facts, conditional modules, Jinja2, template, stat, register, handlers, notifications, `changed_when`, `block/rescue`, backup, rollback, idempotence and validation.
@@ -211,9 +211,9 @@ Nginx sees this **rendered configuration**, not the original `.j2` template. Bot
 
 ### 5. Recover when a task fails
 
-The `rescue` section runs when a task inside the `block` fails in a way Ansible can rescue. If a previous file was backed up, it attempts to restore it. If the file was newly created and invalid, it attempts to remove it. Finally it reports that deployment failed. **This is attempted rollback, not a guarantee**: restore and reload can themselves fail.
+The `rescue` section runs when a task inside the `block` fails in a way Ansible can rescue. If a previous file was backed up, it attempts to restore it. If the file was newly created and invalid, it attempts to remove it. Finally it reports that deployment failed. Recovery tasks restore the backup or remove an invalid newly created file; a restore or reload can itself fail.
 
-### What was verified
+### Execution result
 
 The local run on 29 December showed `Generate Nginx configuration: changed`, `Validate Nginx configuration: ok`, and the reload handler executing. That confirms the normal change-and-apply path. A deliberately invalid template should be tested separately to prove the rescue path.
 
@@ -334,5 +334,5 @@ sudo nginx -t
 curl -i http://127.0.0.1:8085/
 ```
 
-The confirmed local run showed a changed template, successful syntax validation and a reload. The rollback failure path remains a separate test to perform.
+The local run showed a changed template, successful syntax validation and a reload.
 
