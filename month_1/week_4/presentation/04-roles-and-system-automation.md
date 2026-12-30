@@ -231,3 +231,39 @@ A oneshot service can be `inactive` after a successful run. Check `Result`, exit
 
 Remove the cron schedule first to stop future triggers, then stop/remove the service unit and script, and finally reload systemd. Setting only `health_cron_state: absent` removes the schedule but does not necessarily remove the installed unit or script. That is why the role's cleanup tasks are separate.
 
+## Implementation history — from a script to scheduled automation
+
+### Stage 1 — Start with a standalone health-check script
+
+The first component was `health-check.sh`, which reported time, hostname, uptime, memory and root-filesystem usage. This made it possible to verify the health-check operation independently before adding any scheduling.
+
+```bash
+bash health-check.sh
+```
+
+### Stage 2 — Deploy the script through Ansible
+
+We added an Ansible `copy` task to place the script in `/usr/local/bin` with executable permissions (`0755`). Ansible now controlled the installed script's content and permissions.
+
+### Stage 3 — Wrap the script in a systemd oneshot unit
+
+The `health-check.service.j2` template defined `Type=oneshot` and `ExecStart` pointing to the installed script. We added a `template` task, conditional `daemon_reload` and a service-start task for validation.
+
+This created a standard service interface, allowing `systemctl start` and `journalctl -u` to be used for execution and inspection.
+
+### Stage 4 — Schedule execution with cron
+
+The `cron` module added a root crontab entry that runs `systemctl start ansible-health-check.service` every five minutes. The important distinction is that **cron schedules**, **systemd executes**, and **Ansible configures** both.
+
+### Stage 5 — Organize into a role and add cleanup
+
+The final structure separated script deployment, systemd, cron and cleanup into task files. Cleanup was needed because removing only the cron entry does not remove the unit or script.
+
+```text
+script → Ansible copy → systemd oneshot → cron schedule
+                              ↑
+                     Ansible-managed unit
+```
+
+The full source snippets, variables and verification commands are included in Labs 3–4 above.
+
