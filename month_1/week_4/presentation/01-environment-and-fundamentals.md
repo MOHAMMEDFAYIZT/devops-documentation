@@ -146,3 +146,11 @@ Ansible initially connects as the inventory user. A task requiring package insta
 
 Use `command` when shell operators are unnecessary. Use `shell` for pipelines, redirection and shell-specific syntax. Both should be used carefully because they generally do not infer idempotence as well as state-oriented modules.
 
+## Installation references
+
+The installation above records **the method used in this lab**, not a universal installation procedure. For platform-specific prerequisites and updated alternatives, consult the official guides:
+
+- [Ansible — Installing Ansible](https://docs.ansible.com/projects/ansible/latest/installation_guide/intro_installation.html)
+- [pipx — Installation](https://pipx.pypa.io/stable/how-to/install-pipx.html)
+- [uv — Installing and managing Python](https://docs.astral.sh/uv/guides/install-python/)
+
