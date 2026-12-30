@@ -235,7 +235,7 @@ Remove the cron schedule first to stop future triggers, then stop/remove the ser
 
 ### Stage 1 — Start with a standalone health-check script
 
-The first component was `health-check.sh`, which reported time, hostname, uptime, memory and root-filesystem usage. This made it possible to verify the health-check operation independently before adding any scheduling.
+The first component was `health-check.sh`, which reported time, hostname, uptime, memory and root-filesystem usage. The script can be run independently before adding scheduling.
 
 ```bash
 bash health-check.sh
