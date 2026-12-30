@@ -172,3 +172,58 @@ sudo cat /etc/nginx/conf.d/ansible-demo.conf
 
 ## Concepts covered
 Facts, conditional modules, Jinja2, template, stat, register, handlers, notifications, `changed_when`, `block/rescue`, backup, rollback, idempotence and validation.
+
+## Understanding the deployment sequence
+
+### 1. Gather facts and choose a package manager
+
+`gather_facts: true` makes values such as `ansible_facts['os_family']` available. Ubuntu belongs to the Debian family, so the `apt` task executes and the `dnf` branch is skipped. The generic `package` branch is a fallback for other supported platforms; writing it does not mean it was tested on every Linux distribution.
+
+### 2. Generate a host-specific configuration
+
+The Jinja2 template is rendered using the selected host's variables. The `join(' ')` filter turns the list of names into a valid space-separated Nginx `server_name` directive. The `if` controls whether access logging appears; the `for` loop generates one `add_header` directive per configured header.
+
+A rendered result looks like:
+
+```nginx
+server {
+    listen 8085;
+    server_name localhost demo.local;
+    access_log /var/log/nginx/ansible-demo-access.log;
+    add_header X-Application "Ansible-Demo";
+    add_header X-Environment "Development";
+    location / {
+        default_type text/plain;
+        return 200 "Welcome to localhost";
+    }
+}
+```
+
+Nginx sees this **rendered configuration**, not the original `.j2` template. Both `localhost` and `demo.local` can select the same server block, provided the request reaches Nginx with the corresponding hostname.
+
+### 3. Detect changes and notify the handler
+
+`register: nginx_template` saves the template task's result. If the file content changes, Ansible marks the task `changed` and notifies `Reload Nginx`. A notified handler normally runs later, not immediately at the point of notification. `meta: flush_handlers` forces pending handlers to run at that point, after validation.
+
+### 4. Validate before reloading
+
+`nginx -t` checks Nginx configuration syntax and certain configuration validity constraints. `changed_when: false` prevents this read-only check from appearing as a modification. Validation is important because reloading a broken config could disrupt a working service.
+
+### 5. Recover when a task fails
+
+The `rescue` section runs when a task inside the `block` fails in a way Ansible can rescue. If a previous file was backed up, it attempts to restore it. If the file was newly created and invalid, it attempts to remove it. Finally it reports that deployment failed. **This is attempted rollback, not a guarantee**: restore and reload can themselves fail.
+
+### What was verified
+
+The local run on 29 December showed `Generate Nginx configuration: changed`, `Validate Nginx configuration: ok`, and the reload handler executing. That confirms the normal change-and-apply path. A deliberately invalid template should be tested separately to prove the rescue path.
+
+### Useful follow-up checks
+
+```bash
+sudo nginx -T | grep -A15 'listen 8085'
+curl -i -H 'Host: demo.local' http://127.0.0.1:8085/
+sudo systemctl status nginx
+```
+
+`nginx -T` prints the effective parsed configuration. The curl command tests hostname matching without requiring a DNS record for `demo.local`.
+
