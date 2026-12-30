@@ -113,4 +113,4 @@ Other topics practiced: `ignore_errors`, `block/rescue`, `pre_tasks`, handler no
 | Remote privilege | Partner sudo restriction encountered |
 | Recovery | Rollback implemented; deliberate failure-injection evidence not available |
 
-**Mentor conclusion:** The week's progression was from basic state management to maintainable Ansible automation with dynamic configuration, failure handling, scheduled operations and multi-host execution controls.
+**Conclusion:** The week's progression was from basic state management to maintainable Ansible automation with dynamic configuration, failure handling, scheduled operations and multi-host execution controls.
