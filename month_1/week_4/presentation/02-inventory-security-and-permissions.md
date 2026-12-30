@@ -57,7 +57,7 @@ ssh REMOTE_USER@PARTNER_IP
 ansible partner -m ansible.builtin.ping
 ```
 
-Representative playbook to distribute an **existing** public key:
+Playbook example for distributing an **existing** public key:
 
 ```yaml
 ---
