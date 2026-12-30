@@ -8,7 +8,7 @@ Ubuntu 22.04.5 control node; system Python 3.10; Ansible 14.7.0 / ansible-core 2
 
 ## Documentation index
 
-| Section | Labs / code demonstrated | Evidence to show |
+| Section | Labs / code demonstrated | Commands / outputs |
 |---|---|---|
 | [01 — Setup and fundamentals](01-environment-and-fundamentals.md) | Python/pipx/uv, inventory, ping, basic playbook, modules, ad-hoc commands | Version, inventory graph, ping, play recap |
 | [02 — Inventory and security](02-inventory-security-and-permissions.md) | Dynamic hosts, ansible.cfg, host/group vars, Vault, SSH, user/group/sudo examples | Inventory and Vault commands; user/group checks |
@@ -29,5 +29,6 @@ Ubuntu 22.04.5 control node; system Python 3.10; Ansible 14.7.0 / ansible-core 2
 ## Documentation approach
 Each section includes relevant code, commands, validation and results without unnecessary line-by-line explanation. For each lab, cover **goal → code → execution → validation → outcome**. Original long-form learning notes remain at `month_1/week_4/`.
 
-## Verified vs illustrative
-Local Nginx deployment, template validation and reload were observed in the training run. Local/partner connectivity and delegation were exercised. Some examples in this folder illustrate practiced concepts; the employee-permission section contains the supplied lab playbook with corrected YAML formatting. The employee-permission section includes the complete lab playbook with corrected YAML formatting.
+## Scope
+
+The files cover the Ansible labs, configurations, commands and concepts practiced during Week 4. The employee-permissions chapter includes the complete lab playbook.
