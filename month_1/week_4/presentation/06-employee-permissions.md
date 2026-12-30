@@ -96,8 +96,8 @@ sudo visudo -cf /etc/sudoers.d/developer-ssh-status
 - Account/group membership is separate from filesystem permissions.
 - SSH authentication is separate from sudo authorization.
 - File `mode` controls owner/group/other access; special bits alter specific execution or directory behaviors.
-- Avoid deleting existing users, homes or permissions during demonstrations without a rollback plan.
+- Avoid deleting existing users, homes or permissions during testing without a rollback plan.
 - For user removal, `state: absent` affects the user account; home-directory removal depends on additional module options.
 
 ## What still needs source verification
-The exact employee permission playbook filename, target hosts, user list, permission paths, sudoers rules, execution output and cleanup steps. Do not present the demonstration YAML above as the original executed playbook until checked against the local file.
+The exact employee permission playbook filename, target hosts, user list, permission paths, sudoers rules, execution output and cleanup steps. The example YAML should not be treated as the original executed playbook until checked against the local file.
