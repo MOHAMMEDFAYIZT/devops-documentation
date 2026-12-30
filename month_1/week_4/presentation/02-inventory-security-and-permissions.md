@@ -1,37 +1,105 @@
-# 2. Inventory, Security and Permissions
+# 02 — Configuration, Inventory, Vault, SSH and Permissions
 
-## Host management
-A project-level `ansible.cfg` selected `inventory.ini` and the Vault password file, reducing repeated CLI arguments.
-
+## Lab 1: Project configuration and dynamic targets
 ```ini
+# ansible.cfg
 [defaults]
 inventory = ./inventory.ini
 vault_password_file = ~/.config/ansible/vault-pass
 ```
 
-Inventory groups enabled targeting localhost, the partner host or a larger host set. Playbooks used dynamic targeting:
-
 ```yaml
-hosts: "{{ target_hosts | default('local') }}"
+---
+- name: Target selected hosts
+  hosts: "{{ target_hosts | default('local') }}"
+  gather_facts: true
+  tasks:
+    - ansible.builtin.debug:
+        msg: "Managing {{ inventory_hostname }} on {{ ansible_facts['distribution'] }}"
 ```
 
 ```bash
-ansible-playbook deploy-nginx.yml -e "target_hosts=local"
+ansible-config dump --only-changed
+ansible-inventory --graph
+ansible-playbook example.yml -e 'target_hosts=local'
+ansible-playbook example.yml -e 'target_hosts=partner'
 ```
 
-## Variables and secrets
-- `host_vars/` and `group_vars/` organize host- and group-specific values.
-- Ansible Vault encrypts sensitive YAML variables at rest.
-- The Vault password file was stored outside the project repository.
-- Extra variables allow runtime overrides; role defaults provide reusable baseline values.
+The configuration file is discovered from the working directory (or configured search locations), not automatically from the playbook's directory. Inventory groups and host aliases are user-defined.
 
-## Linux access and permissions
-The lab also explored Linux users, groups, ownership, `chmod`, `chown`, sudoers rules, and the special permission bits (setuid, setgid and sticky bit). These are operating-system permissions, distinct from Ansible's own connection and privilege-escalation settings.
+## Lab 2: Host variables and Ansible Vault
+```text
+ansible-lab/
+├── ansible.cfg
+├── inventory.ini
+├── host_vars/
+│   ├── localhost.yml
+│   └── partner.yml
+└── group_vars/
+    └── all.yml
+```
 
-## Practical security lessons
-- SSH authentication does **not** automatically grant sudo.
-- `become` requires the remote account to have appropriate escalation rights.
-- Apply least privilege instead of giving every automation user unrestricted root access.
-- Keep secrets and credentials out of committed Markdown and playbooks.
+```bash
+ansible-vault create host_vars/localhost.yml
+ansible-vault create host_vars/partner.yml
+ansible-vault view host_vars/partner.yml
+ansible-vault edit host_vars/partner.yml
+ansible-playbook deploy-nginx.yml --vault-password-file ~/.config/ansible/vault-pass
+```
 
-**Result:** Local/remote connectivity and encrypted host-variable handling were exercised. A partner-host privilege limitation was identified during testing.
+Vault encrypts files at rest; the separate password file is not committed. A decryption failure was encountered and resolved by aligning the encrypted files with the correct Vault password. Variable sources covered: play vars, role defaults, inventory variables, host/group vars and `-e` overrides.
+
+## Lab 3: SSH key distribution
+```bash
+ssh-keygen -t ed25519
+ssh-copy-id REMOTE_USER@PARTNER_IP
+ssh REMOTE_USER@PARTNER_IP
+ansible partner -m ansible.builtin.ping
+```
+
+Representative playbook to distribute an **existing** public key:
+
+```yaml
+---
+- name: Authorize control node public key
+  hosts: partner
+  gather_facts: false
+  tasks:
+    - name: Add existing public key to authorized_keys
+      ansible.posix.authorized_key:
+        user: "{{ ansible_user }}"
+        state: present
+        key: "{{ lookup('file', lookup('env', 'HOME') + '/.ssh/id_ed25519.pub') }}"
+```
+
+The authorized_key module requires the relevant collection. A working SSH login does not imply permission to use `sudo`.
+
+## Lab 4: Linux users, groups, modes and sudo
+The Linux access lab used accounts such as `tester`, `developer` and `devops`, with the `project_team` group and restricted sudo rules.
+
+```bash
+id developer
+groups developer
+getent group project_team
+ls -ld /path/to/project
+sudo -l -U developer
+sudo visudo -f /etc/sudoers.d/developer
+```
+
+| Mode | Meaning |
+|---|---|
+| `0644` | Owner read/write; group and others read |
+| `0755` | Owner full; group and others read/execute |
+| `0700` | Owner only |
+| setuid | Execute with file owner's effective user ID |
+| setgid | Execute with group ID on executable files; directory inheritance behavior |
+| sticky bit | Restricts deletion/renaming within shared directories |
+
+The leading octal digit represents special bits. Sudo rules should be narrowly scoped and checked with `visudo`.
+
+## Lab 5: Troubleshooting privileges
+- SSH success + `become: true` failure = investigate sudo permissions and escalation credentials.
+- Vault decryption failure = check correct password source, not just SSH access.
+- Interpreter warning = set `ansible_python_interpreter` when a stable remote path is needed.
+
+**Outcome:** Practiced configuration discovery, secret handling, host selection, SSH access and Linux permission boundaries.
