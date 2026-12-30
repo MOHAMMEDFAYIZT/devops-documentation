@@ -109,3 +109,40 @@ tasks:
 ```
 
 **Discussion:** A `when` list is logical AND; explicit `or` is required for alternatives. `gather_facts` exposes OS data used later for cross-platform deployment.
+
+## How the Ansible execution actually works
+
+Ansible is installed on the **control node**. When a playbook is run, Ansible reads its inventory, selects the hosts matching `hosts`, evaluates variables and connects to those hosts. For most Linux modules, it transfers or invokes module code remotely, collects the result and prints a task status. The remote machine normally does **not** need Ansible installed, but it does need a suitable connection and (for many modules) Python.
+
+For `localhost ansible_connection=local`, the target is the control machine itself; Ansible does not need SSH for that inventory entry. For `partner`, Ansible uses SSH with the remote user's permissions.
+
+### How to read the play recap
+
+| Status | Interpretation |
+|---|---|
+| `ok` | Task succeeded; no state change reported |
+| `changed` | Task succeeded and reported a modification |
+| `skipping` | Its condition did not match |
+| `failed` | Task could not complete |
+| `unreachable` | Connection could not be established |
+
+For example, the first Nginx installation may report `changed`. Re-running the same playbook normally reports `ok` if Nginx is already installed and running. That is the practical meaning of **idempotence**.
+
+### What `become: true` changes
+
+Ansible initially connects as the inventory user. A task requiring package installation or editing `/etc` typically needs root privileges. `become: true` requests privilege escalation, usually through sudo; it does not bypass the target user's sudo policy. This is why the partner host can respond to an Ansible ping yet reject privileged tasks.
+
+### `command` vs `shell`
+
+```yaml
+- name: Get uptime without a shell
+  ansible.builtin.command: uptime
+  changed_when: false
+
+- name: Filter running processes using a pipeline
+  ansible.builtin.shell: ps aux | grep '[n]ginx'
+  changed_when: false
+```
+
+Use `command` when shell operators are unnecessary. Use `shell` for pipelines, redirection and shell-specific syntax. Both should be used carefully because they generally do not infer idempotence as well as state-oriented modules.
+
