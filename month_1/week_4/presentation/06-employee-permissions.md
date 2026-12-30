@@ -1,57 +1,103 @@
-# 6. Employee / User Permission Automation
+# 06 — Employee Accounts and Linux Permission Automation
 
-## Objective
-Document the Linux employee-account and permission-management exercise alongside the Week 4 Ansible presentation.
+> **Evidence note:** The Week 4 repository does not contain the original employee-permission playbook. The Linux permission lab is known, but the Ansible code below is a **complete demonstration example**, not a verified verbatim copy of your executed employee-permission YAML. Replace it with the actual playbook when available.
 
-## Scope of the exercise
-The permission lab covered Linux user and group administration, directory ownership, standard permission modes, sudo privileges and the difference between an authenticated SSH session and authorized privileged operations.
+## Goal
+Manage employee accounts and group access consistently through Ansible while keeping administrative privileges restricted.
 
-## Permission model
-```text
-Linux account
-   ├── primary / supplementary groups
-   ├── file and directory owner/group
-   ├── read, write, execute permissions
-   └── sudo policy (only explicitly allowed commands)
-```
+## Lab context
+Accounts practiced in Linux administration included `tester`, `developer` and `devops`; the shared group was `project_team`. The `developer` account had a limited sudoers rule for checking SSH service status, while `devops` was used for sudo-capable administration.
 
-## Relevant Ansible modules
-| Module | Automation purpose |
-|---|---|
-| `ansible.builtin.user` | Create, modify or remove user accounts |
-| `ansible.builtin.group` | Manage groups |
-| `ansible.builtin.file` | Set file ownership and modes |
-| `ansible.builtin.copy` | Deploy a controlled sudoers configuration |
-| `ansible.posix.authorized_key` | Manage SSH public keys (collection-dependent) |
-
-### Representative permission task
+## Lab 1: Create accounts, group and shared workspace
 ```yaml
-- name: Ensure project group exists
-  ansible.builtin.group:
-    name: project_team
-    state: present
+---
+- name: Manage employee access
+  hosts: local
+  become: true
 
-- name: Ensure employee is in project group
-  ansible.builtin.user:
-    name: developer
-    groups: project_team
-    append: true
+  vars:
+    team_group: project_team
+    employees:
+      - name: tester
+        groups: [project_team]
+      - name: developer
+        groups: [project_team]
+      - name: devops
+        groups: [project_team]
+
+  tasks:
+    - name: Ensure shared group exists
+      ansible.builtin.group:
+        name: "{{ team_group }}"
+        state: present
+
+    - name: Ensure employee accounts exist
+      ansible.builtin.user:
+        name: "{{ item.name }}"
+        groups: "{{ item.groups }}"
+        append: true
+        shell: /bin/bash
+        state: present
+      loop: "{{ employees }}"
+
+    - name: Create shared project directory
+      ansible.builtin.file:
+        path: /srv/project_team
+        state: directory
+        owner: root
+        group: "{{ team_group }}"
+        mode: '2770'
 ```
 
-This is an **illustrative snippet**, not a claim that these exact tasks were present in the original employee-permission playbook.
+`2770` gives owner/group full directory access, no access to others, and sets the directory's setgid bit so newly created items inherit its group (subject to filesystem behavior).
 
-## Validation approach
+## Lab 2: Restrict sudo privileges
+Example of a narrowly scoped sudoers file; do not use `NOPASSWD: ALL` for general access.
+
+```yaml
+    - name: Allow developer to inspect SSH service status only
+      ansible.builtin.copy:
+        dest: /etc/sudoers.d/developer-ssh-status
+        owner: root
+        group: root
+        mode: '0440'
+        content: |
+          developer ALL=(root) /usr/bin/systemctl status ssh
+        validate: '/usr/sbin/visudo -cf %s'
+```
+
+The command path and exact permitted arguments must match the target host's installed binaries and intended policy. `visudo` validates sudoers syntax before installation.
+
+## Lab 3: SSH key authorization
+```yaml
+    - name: Install an existing employee public key
+      ansible.posix.authorized_key:
+        user: developer
+        key: "{{ lookup('file', '/path/to/developer.pub') }}"
+        state: present
+```
+
+This uses an existing public key and requires the `ansible.posix` collection.
+
+## Lab 4: Verify access
 ```bash
+ansible-playbook employee-permissions.yml --syntax-check
+ansible-playbook employee-permissions.yml --check
+ansible-playbook employee-permissions.yml
 id developer
+id devops
 getent group project_team
-ls -ld /path/to/project
+stat -c '%U %G %a %n' /srv/project_team
 sudo -l -U developer
+sudo visudo -cf /etc/sudoers.d/developer-ssh-status
 ```
 
-For sudoers changes, validate syntax with `visudo -cf <file>` before relying on a new policy. Do not deploy unrestricted sudo access as a convenience.
+## Important boundaries
+- Account/group membership is separate from filesystem permissions.
+- SSH authentication is separate from sudo authorization.
+- File `mode` controls owner/group/other access; special bits alter specific execution or directory behaviors.
+- Avoid deleting existing users, homes or permissions during demonstrations without a rollback plan.
+- For user removal, `state: absent` affects the user account; home-directory removal depends on additional module options.
 
-## Evidence status
-The existing Week 4 GitHub tree does not contain a dedicated employee-permission playbook or documentation. This page captures the known permission-management learning and a safe Ansible pattern. **The exact employee-permission playbook tasks, run output and final results have not been verified from source**, so they should be added after reviewing the original YAML.
-
-## Mentor takeaway
-Permission automation requires separating account creation, group membership, filesystem access and sudo authorization. Each layer should be validated independently and configured with least privilege.
+## What still needs source verification
+The exact employee permission playbook filename, target hosts, user list, permission paths, sudoers rules, execution output and cleanup steps. Do not present the demonstration YAML above as the original executed playbook until checked against the local file.
