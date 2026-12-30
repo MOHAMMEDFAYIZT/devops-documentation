@@ -1,40 +1,111 @@
-# 1. Environment and Ansible Fundamentals
+# 01 — Ansible Environment, Fundamentals and First Playbooks
 
-## Objective
-Set up an Ansible control node and manage both local and SSH-connected Linux hosts without installing an Ansible agent on the managed host.
+## Lab 1: Install Ansible in an isolated environment
+**Goal:** Avoid modifying Ubuntu's system Python while using a newer Python interpreter for Ansible.
 
-## Lab environment
-| Component | Setup |
-|---|---|
-| Control node | Ubuntu 22.04.5 LTS |
-| System Python | 3.10 |
-| Ansible runtime | Python 3.12 via uv |
-| Installation | pipx-isolated Ansible environment |
-| Ansible | 14.7.0; ansible-core 2.21.7 |
-| Targets | localhost and partner laptop |
-
-## Architecture
-```text
-Control node (Ansible + inventory + playbooks)
-   ├── local connection --> localhost
-   └── SSH connection ---> partner host
-```
-
-The control node reads the inventory and playbook, connects to selected hosts, executes modules and reports each task's result.
-
-## Commands demonstrated
 ```bash
+python3 --version
+sudo apt update
+sudo apt install pipx
+pipx ensurepath
+pipx install uv
+uv python install 3.12
+pipx install --python "$(uv python find 3.12)" --include-deps ansible
 ansible --version
-ansible-inventory --graph
-ansible all -m ansible.builtin.ping
-ansible-playbook deploy-nginx.yml --syntax-check
+ansible-playbook --version
+pipx list
 ```
 
-## Key learning
-- A playbook defines the desired state; modules perform individual operations.
-- An inventory separates host selection from task logic.
-- `become: true` enables privilege escalation where permitted.
-- Modules such as `apt`, `service`, `file` and `template` are preferred over ad-hoc shell commands for predictable state management.
-- Idempotence means repeated execution should avoid unnecessary changes when the desired state is already reached.
+- System Python remained 3.10; Ansible used Python 3.12 in a pipx-managed virtual environment.
+- `pip` installs Python packages, `pipx` isolates Python CLI applications, and `uv` can install/manage Python versions and environments.
+- Installed versions during lab: Ansible 14.7.0 and ansible-core 2.21.7.
 
-**Result:** Local Ansible execution was verified; SSH connectivity to the partner host was also practiced. Remote privileged deployment was constrained by the partner account's sudo permissions.
+## Lab 2: Inventory and connectivity
+```ini
+# inventory.ini
+[local]
+localhost ansible_connection=local ansible_python_interpreter=/home/mohammedfayizt/.local/bin/python3.12
+
+[remote]
+partner ansible_host=PARTNER_IP ansible_user=REMOTE_USER
+```
+
+```bash
+ansible-inventory -i inventory.ini --graph
+ansible -i inventory.ini local -m ansible.builtin.ping
+ansible -i inventory.ini partner -m ansible.builtin.ping
+ansible -i inventory.ini all -m ansible.builtin.setup -a 'filter=ansible_distribution*'
+```
+
+The `ping` module tests Ansible connectivity and Python execution, not ICMP echo. Local and partner connectivity were exercised; the partner account did not have general sudo rights.
+
+## Lab 3: Basic Nginx playbook
+```yaml
+---
+- name: Configure Nginx
+  hosts: local
+  become: true
+  gather_facts: true
+
+  tasks:
+    - name: Install Nginx
+      ansible.builtin.apt:
+        name: nginx
+        state: present
+        update_cache: true
+
+    - name: Ensure Nginx is running at boot
+      ansible.builtin.service:
+        name: nginx
+        state: started
+        enabled: true
+```
+
+```bash
+ansible-playbook -i inventory.ini nginx.yml --syntax-check
+ansible-playbook -i inventory.ini nginx.yml --check
+ansible-playbook -i inventory.ini nginx.yml
+systemctl status nginx
+```
+
+**Outcome:** Practiced YAML play structure, `hosts`, `become`, `tasks`, `apt` and `service`. Repeated runs should show `ok` for already-satisfied states rather than `changed`.
+
+## Lab 4: Modules, ad-hoc commands and debugging
+```bash
+ansible local -m ansible.builtin.command -a 'hostname'
+ansible local -m ansible.builtin.setup -a 'filter=ansible_os_family'
+ansible-doc ansible.builtin.file
+ansible-doc -s ansible.builtin.template
+```
+
+```yaml
+- name: Inspect current user
+  ansible.builtin.command: whoami
+  register: whoami_result
+  changed_when: false
+
+- name: Show output
+  ansible.builtin.debug:
+    var: whoami_result.stdout
+```
+
+**Concepts demonstrated:** `command` vs `shell`; registered results; `changed_when`; task status `ok/changed/skipped/failed`; facts; idempotence; syntax check vs check mode vs actual execution.
+
+## Lab 5: Variables, loops and conditions
+```yaml
+vars:
+  packages:
+    - git
+    - curl
+  install_tools: true
+
+tasks:
+  - name: Install tools when enabled
+    ansible.builtin.apt:
+      name: "{{ item }}"
+      state: present
+    loop: "{{ packages }}"
+    when: install_tools | bool
+```
+
+**Discussion:** A `when` list is logical AND; explicit `or` is required for alternatives. `gather_facts` exposes OS data used later for cross-platform deployment.
