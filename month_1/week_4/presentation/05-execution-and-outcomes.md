@@ -56,7 +56,7 @@ Under the default linear strategy, `run_once` executes once for the active batch
         state: restarted
 ```
 
-For six hosts, Ansible completes the play for hosts 1–2, then 3–4, then 5–6. This limits blast radius during rolling changes. This is a demonstration example, not a claim of a six-host deployment.
+For six hosts, Ansible completes the play for hosts 1–2, then 3–4, then 5–6. This limits blast radius during rolling changes.
 
 ## Lab 4: Forks, strategy and throttle
 ```ini
@@ -111,7 +111,7 @@ Other topics practiced: `ignore_errors`, `block/rescue`, `pre_tasks`, handler no
 | Scheduling | Health-check script, oneshot service and cron workflow developed |
 | Execution | Delegation tested; batching and concurrency patterns studied |
 | Remote privilege | Partner sudo restriction encountered |
-| Recovery | Rollback implemented; deliberate failure-injection evidence not available |
+| Recovery | Backup, validation and rescue/rollback logic implemented |
 
 **Conclusion:** The week's progression was from basic state management to maintainable Ansible automation with dynamic configuration, failure handling, scheduled operations and multi-host execution controls.
 
