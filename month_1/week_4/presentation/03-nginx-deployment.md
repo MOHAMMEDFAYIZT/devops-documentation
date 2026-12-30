@@ -227,3 +227,112 @@ sudo systemctl status nginx
 
 `nginx -T` prints the effective parsed configuration. The curl command tests hostname matching without requiring a DNS record for `demo.local`.
 
+## Implementation history — how the Nginx playbook evolved
+
+Rather than treating the final playbook as a single starting point, the stages below show **which capabilities were added and why**. The code excerpts show the additions at each stage; the complete integrated implementation is covered in the labs above.
+
+### Stage 1 — Basic package and service management
+
+The initial playbook managed Nginx on the selected machine with two tasks:
+
+```yaml
+---
+- name: Configure Nginx
+  hosts: all
+  become: true
+
+  tasks:
+    - name: Ensure Nginx is installed
+      ansible.builtin.apt:
+        name: nginx
+        state: present
+
+    - name: Ensure Nginx is running and enabled
+      ansible.builtin.service:
+        name: nginx
+        state: started
+        enabled: true
+```
+
+This established the desired-state approach: `present` installs the package only when needed; `started` and `enabled` handle the current service state and boot-time activation.
+
+### Stage 2 — Dynamic host selection and configuration
+
+Initially, `hosts: all` meant the playbook applied to all matching inventory hosts. We made the target selectable:
+
+```yaml
+hosts: "{{ target_hosts | default('local') }}"
+```
+
+```bash
+ansible-playbook deploy-nginx.yml -e 'target_hosts=local'
+```
+
+This kept the playbook reusable while allowing explicit selection of local or remote inventory groups.
+
+### Stage 3 — OS-specific package handling
+
+The initial `apt` module was Ubuntu/Debian-specific. We enabled fact gathering and added `when` conditions for Debian, Red Hat and a generic fallback. See **Lab 1** above for the full task code.
+
+```yaml
+when: ansible_facts['os_family'] == 'Debian'
+```
+
+Ansible evaluates the condition before running the task; unmatched branches show as `skipping`. This code was developed for portability, while the confirmed run was on Ubuntu.
+
+### Stage 4 — Generate configuration with Jinja2
+
+Next we introduced `nginx_port`, `nginx_server_names`, logging controls and custom headers. A template replaced hardcoded configuration:
+
+```jinja2
+listen {{ nginx_port }};
+server_name {{ nginx_server_names | join(' ') }};
+```
+
+Later we expanded the template with `if` and `for` statements. This let the same template generate different Nginx configurations for different variables or hosts.
+
+### Stage 5 — Track changes and reload only when necessary
+
+The template task gained `register` and `notify`, and a handler was introduced:
+
+```yaml
+- name: Generate Nginx configuration
+  ansible.builtin.template:
+    src: templates/nginx.conf.j2
+    dest: "{{ nginx_config }}"
+    backup: true
+  register: nginx_template
+  notify: Reload Nginx
+```
+
+A handler is queued only when its notifying task reports `changed`. This avoids unnecessary reloads on unchanged configurations.
+
+### Stage 6 — Validation, backup and recovery
+
+We added `nginx -t`, `block/rescue`, file existence checks with `stat`, backup restoration and removal of invalid newly created files. The purpose was to avoid applying an invalid configuration and to attempt restoration when deployment fails.
+
+```yaml
+- name: Validate Nginx configuration
+  ansible.builtin.command: nginx -t
+  changed_when: false
+```
+
+The full recovery block appears in **Lab 3**. Note that a rescue block is not equivalent to guaranteed rollback: recovery tasks can also fail.
+
+### Stage 7 — Refactor into reusable roles
+
+After the playbook grew, we separated package installation, service management, configuration and rollback into task files under `roles/nginx/`. Role defaults hold configurable values; handlers and templates remain in their dedicated directories.
+
+This refactoring changed **code organization**, not the intended Nginx behavior. See [Roles and system automation](04-roles-and-system-automation.md) for the structure and commands.
+
+### Verification across stages
+
+```bash
+ansible-playbook deploy-nginx.yml --syntax-check
+ansible-playbook deploy-nginx.yml -e 'target_hosts=local'
+sudo nginx -t
+curl -i http://127.0.0.1:8085/
+```
+
+The confirmed local run showed a changed template, successful syntax validation and a reload. The rollback failure path remains a separate test to perform.
+
