@@ -1,4 +1,4 @@
-# Week 4 — Ansible: Practical Mentor Presentation
+# Week 4 — Ansible: Practical Documentation
 
 ## Weekly objective
 Automate repeatable Linux administration using Ansible, progressing from host connectivity and basic playbooks to configurable Nginx deployment, reusable roles, system automation and execution strategies.
@@ -6,7 +6,7 @@ Automate repeatable Linux administration using Ansible, progressing from host co
 ## Lab environment
 Ubuntu 22.04.5 control node; system Python 3.10; Ansible 14.7.0 / ansible-core 2.21.7 in a pipx environment using Python 3.12 installed with uv. Managed nodes: localhost and a partner laptop over SSH. Nginx lab used port 8085 to avoid interfering with EmployeeHub on port 80.
 
-## Demonstration index
+## Documentation index
 
 | Section | Labs / code demonstrated | Evidence to show |
 |---|---|---|
@@ -26,8 +26,8 @@ Ubuntu 22.04.5 control node; system Python 3.10; Ansible 14.7.0 / ansible-core 2
 6. Deployed a periodic system health check with a shell script, systemd oneshot unit and cron.
 7. Tested host execution controls and delegation.
 
-## Presentation strategy
-Walk through the actual code and commands in each file, not every individual YAML parameter. For each lab, explain **goal → code → execution → validation → outcome**. Original long-form learning notes remain at `month_1/week_4/`.
+## Documentation approach
+Each section includes relevant code, commands, validation and results without unnecessary line-by-line explanation. For each lab, cover **goal → code → execution → validation → outcome**. Original long-form learning notes remain at `month_1/week_4/`.
 
 ## Verified vs illustrative
 Local Nginx deployment, template validation and reload were observed in the training run. Local/partner connectivity and delegation were exercised. Some code in this folder is a representative reconstruction of practiced concepts rather than a verbatim copy of the local lab repository. The original employee-permission YAML is not available in this GitHub branch and is clearly identified separately.
