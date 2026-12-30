@@ -191,3 +191,43 @@ Removal requires more than changing a single state variable: cleanup tasks must 
 ```
 
 **Outcome:** Implemented a role-based scheduled health check and learned to distinguish deployment, validation, execution and cleanup.
+
+## Why the role structure matters
+
+A long playbook mixes installation, configuration, service management and recovery into one file. A role splits these responsibilities into predictable directories. `tasks/main.yml` acts as the entry point; `defaults/main.yml` holds values that callers can override; `handlers/main.yml` holds change-triggered actions; and `templates/` holds Jinja2 sources.
+
+`import_tasks` is useful when the task structure is known at parse time. `include_tasks` is useful when selecting a file dynamically at runtime. Neither automatically makes a task reusable across arbitrary environments; the tasks still need appropriate variables and assumptions.
+
+## How the health-check automation works
+
+There are **three distinct layers**:
+
+1. **Ansible** installs and configures the script, unit and cron entry. It does not need to remain running.
+2. **Cron** wakes up on the specified schedule and issues `systemctl start ansible-health-check.service`.
+3. **systemd** executes the shell script as a oneshot service and records its output in the journal.
+
+The cron expression `*/5 * * * *` means at minutes 0, 5, 10, 15 and so on in every hour. It is not “five minutes after the previous run finished.”
+
+### Why use systemd instead of running the script directly in cron?
+
+Cron could invoke the script directly, but a systemd unit provides a named execution interface, standard service status, journald integration and a place to define future execution constraints. The service is `Type=oneshot` because the health check runs and exits, unlike a continuously running web server.
+
+### What happens during deployment
+
+The `copy` task places the executable script in `/usr/local/bin` with mode `0755`. The `template` task creates a unit under `/etc/systemd/system`. If that unit changes, `daemon_reload` makes systemd reread the definitions. Starting the service immediately validates that the deployed unit can execute. The `cron` task then ensures a single managed crontab entry exists.
+
+### How to interpret the results
+
+```bash
+systemctl is-active ansible-health-check.service
+systemctl show ansible-health-check.service -p Result -p ExecMainStatus
+journalctl -u ansible-health-check.service --since '30 minutes ago'
+sudo crontab -l
+```
+
+A oneshot service can be `inactive` after a successful run. Check `Result`, exit status and journal entries rather than treating inactivity as failure.
+
+### Cleanup order
+
+Remove the cron schedule first to stop future triggers, then stop/remove the service unit and script, and finally reload systemd. Setting only `health_cron_state: absent` removes the schedule but does not necessarily remove the installed unit or script. That is why the role's cleanup tasks are separate.
+
