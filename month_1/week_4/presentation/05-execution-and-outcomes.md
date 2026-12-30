@@ -114,3 +114,38 @@ Other topics practiced: `ignore_errors`, `block/rescue`, `pre_tasks`, handler no
 | Recovery | Rollback implemented; deliberate failure-injection evidence not available |
 
 **Conclusion:** The week's progression was from basic state management to maintainable Ansible automation with dynamic configuration, failure handling, scheduled operations and multi-host execution controls.
+
+## Understanding the default task execution model
+
+With the usual `linear` strategy, Ansible schedules **Task A** across the active hosts, waits for the relevant hosts to finish, then proceeds to **Task B**. This does not mean every task runs on every machine at exactly the same instant: the `forks` setting limits concurrency.
+
+```text
+Host 1: Task A ── Task B ── Task C
+Host 2: Task A ── Task B ── Task C
+Host 3: Task A ── Task B ── Task C
+         ^ hosts progress by task under linear strategy
+```
+
+## Why delegation can be surprising
+
+Consider a play targeting 100 remote hosts. Ansible still creates a task instance for each target host. `delegate_to: localhost` changes the execution destination of those instances to localhost, so the same local command can run 100 times. The result remains associated with each original host.
+
+`run_once: true` changes the number of task executions for the current batch under the linear strategy. When `serial` divides the play into batches, `run_once` may run once **per batch**, not once for all 100 hosts.
+
+## How `serial`, `forks` and `throttle` differ
+
+| Control | Question it answers |
+|---|---|
+| `serial: 2` | How many hosts belong to the current rolling-deployment batch? |
+| `forks: 10` | How many worker processes may run concurrently? |
+| `throttle: 2` | How many instances of this task may run concurrently? |
+| `strategy: free` | Can one host advance to the next task without waiting for other hosts? |
+
+For example, `serial: 2` with `forks: 10` still processes only two hosts in a batch. Increasing forks cannot override the host batch limit.
+
+## Failure-handling behavior
+
+A failed task normally stops further work for the affected host. `ignore_errors` can allow later tasks to continue, but it does not mean the operation succeeded. `failed_when` changes what Ansible considers failure, while `changed_when` changes only the change-reporting status. `block/rescue` provides structured recovery when tasks fail.
+
+**Practical takeaway:** Execution controls are especially useful when applying changes to many servers, where shared operations, rolling batches and concurrency limits affect safety and consistency.
+
