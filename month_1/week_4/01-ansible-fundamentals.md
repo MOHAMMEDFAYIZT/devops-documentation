@@ -73,24 +73,87 @@ Ansible itself does not need to be installed on the managed node.
 
 ## 3. Ansible Installation
 
-### Environment
+### Environment Used
 
 | Component | Value |
 |---|---|
 | Operating system | Ubuntu 22.04.5 LTS |
 | System Python | 3.10.12 |
-| Ansible Python | 3.12.16 |
-| Installation method | pipx |
-| Python version manager | uv |
-| Ansible version | 14.7.0 |
-| Ansible Core version | 2.21.7 |
+| Additional Python | 3.12.16 (installed using uv) |
+| Ansible installation method | pipx |
+| Ansible package | 14.7.0 |
+| ansible-core | 2.21.7 |
 
-Ansible was installed in an isolated Python environment
-without replacing the operating system's Python installation.
+### First Understand Python, Not Just Ansible
 
-### Installation Commands
+**A Python interpreter** is the actual program that executes Python code. A Python *version* refers to which interpreter release is installed (for example, Python 3.10 or 3.12).
 
-Install pipx:
+Ubuntu already has a system Python used by operating-system tools. We did **not** replace or upgrade it to install Ansible. Different Python versions can coexist on one machine, just as multiple applications can coexist.
+
+```text
+Ubuntu laptop
+├── System-managed Python 3.10       ← used by Ubuntu/system tools
+└── User-installed Python 3.12       ← installed with uv
+```
+
+**Installing another Python version is NOT creating a virtual environment.** It adds another interpreter that can be used to run programs or create virtual environments.
+
+### What Is a Python Environment?
+
+Think of an environment as **the Python interpreter plus the packages available to it**.
+
+A *virtual environment* (venv) is an isolated place for a project's or tool's Python packages. It is created **using an already available Python interpreter**. It does not download a brand-new Python version by itself.
+
+```text
+Python 3.12 interpreter (already installed)
+             │
+       creates venvs
+        ┌────┴─────┐
+        │          │
+   Project A     Project B
+   packages:     packages:
+   FastAPI       Django
+   SQLAlchemy    requests
+```
+
+Both virtual environments can use Python 3.12 but have completely different installed packages. Or one venv could be created from Python 3.10 and another from Python 3.12, **provided both interpreters are installed**.
+
+Why isolate packages? One project may need one library version while another needs a different version. Separate venvs prevent those dependencies from interfering with each other or Ubuntu's Python packages.
+
+For example, manually creating a venv from an installed interpreter:
+
+```bash
+python3.12 -m venv .venv
+source .venv/bin/activate
+python --version
+python -m pip install requests
+deactivate
+```
+
+This is an **illustration**, not the way we manually installed Ansible. A venv normally contains links/copies pointing to its base interpreter and its own package installation directories.
+
+### apt vs pip vs pipx vs uv
+
+These tools overlap in some areas, but they work at different levels:
+
+| Tool | Mental model | Typical use |
+|---|---|---|
+| `apt` | Ubuntu's OS package manager | Install OS-managed software and dependencies, e.g. `sudo apt install nginx` |
+| `pip` | Install Python packages into a selected Python environment | `python -m pip install requests` |
+| `pipx` | Install each Python command-line app into its **own venv**, and expose its command | `pipx install ansible` |
+| `uv` | Fast Python toolchain/package/project manager | Install Python versions, create venvs, install packages, manage tools |
+
+So **uv is similar to apt in the broad sense that both can install things**, but uv is focused on the Python ecosystem; apt manages Ubuntu's system packages. uv can install Python interpreters, whereas pip installs Python packages into an existing environment.
+
+**pip is not a replacement for apt.** pip installs Python libraries or applications, not general OS software. When using pip, `python -m pip` makes it clear which Python interpreter/environment receives the packages.
+
+**pipx uses pip-like package installation inside isolated virtual environments.** It is particularly convenient for Python command-line tools you want to run from any directory, without mixing their dependencies with your own projects.
+
+**uv can also do jobs handled by pip and pipx** (for example `uv pip install` and `uv tool install`). We used pipx for Ansible and uv for the additional Python interpreter; that is a choice, not a requirement that they always be combined.
+
+### Exactly How We Installed Ansible
+
+**Step 1 — Install pipx with Ubuntu's package manager**
 
 ```bash
 sudo apt update
@@ -98,67 +161,115 @@ sudo apt install pipx
 pipx ensurepath
 ```
 
-Reload the shell if required.
+`pipx ensurepath` helps put pipx-installed command locations on your shell's `PATH`. Open a new shell if necessary.
 
-Install uv:
+**Step 2 — Install uv as a command-line tool**
 
 ```bash
 pipx install uv
 ```
 
-Install Python 3.12:
+Here pipx gives uv its **own isolated environment** and exposes the `uv` command.
+
+**Step 3 — Install an additional Python interpreter**
 
 ```bash
 uv python install 3.12
+uv python find 3.12
 ```
 
-Install Ansible using Python 3.12:
+This installs/locates a Python 3.12 interpreter without replacing Ubuntu's system Python 3.10. The interpreter is **not** an Ansible venv. uv-managed Python installations commonly live under `~/.local/share/uv/python/` (location can vary with configuration).
+
+**Step 4 — Let pipx create Ansible's isolated venv using that interpreter**
 
 ```bash
 pipx install --python "$(uv python find 3.12)" \
   --include-deps ansible
 ```
 
-Verify installation:
+What happens internally:
+
+1. `uv python find 3.12` returns the path to the installed Python 3.12 interpreter.
+2. `pipx --python ...` selects that interpreter for Ansible.
+3. pipx creates a **dedicated virtual environment** for the Ansible CLI application.
+4. Ansible and its Python dependencies are installed **inside that venv**.
+5. pipx exposes executable commands, such as `ansible` and `ansible-playbook`, through `~/.local/bin/`. `--include-deps` also exposes commands from dependencies where applicable.
+
+We chose Python 3.12 for our Ansible setup; it is **not** a rule that every Ansible installation requires exactly Python 3.12.
+
+### Complete Mental Model — Follow the Arrows
+
+```text
+UBUNTU 22.04
+│
+├── apt ──────────────────────────────── OS packages
+│   └── system Python 3.10
+│
+└── User tools
+    ├── pipx ─── installs uv in its own venv
+    │                  │
+    │                  ▼
+    │               uv command
+    │                  │
+    │                  └── installs Python 3.12 interpreter
+    │                              │
+    │                              ▼
+    └── pipx ── selects that Python 3.12 interpreter
+                    │
+                    └── creates Ansible's dedicated venv
+                          ├── Python 3.12
+                          ├── ansible + ansible-core
+                          └── required Python packages
+                                   │
+                                   ▼
+                         ~/.local/bin/ansible
+                         ~/.local/bin/ansible-playbook
+                                   │
+                                   ▼
+                         Run from any directory in PATH
+```
+
+**The crucial distinction:**
+
+- `uv python install 3.12` → install an actual Python interpreter.
+- `python -m venv .venv` → make an isolated environment **from an existing interpreter**.
+- `python -m pip install PACKAGE` → install a package into the selected Python environment.
+- `pipx install TOOL` → create/manage a separate venv for a Python CLI tool and expose its command.
+- `apt install PACKAGE` → install an Ubuntu-managed system package.
+
+### Where Is Ansible, and Why Does It Run Everywhere?
+
+```text
+~/.local/share/uv/python/      uv-managed Python interpreters (typical)
+~/.local/pipx/venvs/ansible/   pipx-managed Ansible virtual environment
+~/.local/bin/ansible           exposed command (usually a symlink)
+~/.local/bin/ansible-playbook  exposed command (usually a symlink)
+~/ansible-lab/                 our playbooks/inventory (just a working folder)
+```
+
+The executable is made discoverable through the shell's **PATH**. The shell searches directories listed in `PATH` when you type `ansible-playbook`. That is why Ansible works from `~/ansible-lab`, another directory, or elsewhere: the program is installed separately from your playbook files.
+
+Ansible can run against local or remote hosts regardless of the folder containing the playbook, provided you give it the right playbook path, inventory, and permissions.
+
+Useful checks:
 
 ```bash
+python3 --version
+uv python list --only-installed
+uv python find 3.12
+pipx list
+which ansible
 ansible --version
 ansible-playbook --version
-pipx list
+echo "$PATH"
 ```
-
-### Installation Architecture
-
-```text
-Operating System
-│
-├── System Python 3.10
-│
-└── User Environment
-    ├── pipx
-    ├── uv
-    ├── Python 3.12
-    └── Ansible Virtual Environment
-```
-
-Ansible executables are exposed through:
-
-```text
-~/.local/bin/
-```
-
-Because this directory is included in PATH, Ansible commands
-can be executed from different working directories.
-
-Ansible is not restricted to the directory containing
-the playbooks.
 
 ### Ansible vs Ansible Core
 
 | Component | Purpose |
 |---|---|
-| ansible-core | Automation engine, CLI tools and built-in modules |
-| ansible | Community distribution containing ansible-core and additional collections |
+| `ansible-core` | Automation engine, CLI tools and built-in modules |
+| `ansible` | Community distribution containing ansible-core and additional collections |
 
 ## 4. Inventory
 
