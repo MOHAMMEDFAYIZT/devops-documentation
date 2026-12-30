@@ -15,7 +15,7 @@ Ubuntu 22.04.5 control node; system Python 3.10; Ansible 14.7.0 / ansible-core 2
 | [03 — Nginx deployment](03-nginx-deployment.md) | OS conditions, template, handler, validation, backup, rescue/rollback | Generated Nginx config, nginx -t, curl, play recap |
 | [04 — Roles and system automation](04-roles-and-system-automation.md) | Role structure, import/include, tags, script + systemd + cron, cleanup | tree, journalctl, crontab, service execution |
 | [05 — Advanced execution](05-execution-and-outcomes.md) | delegate_to, run_once, serial, forks, strategy, throttle | Delegation output and host-batch behavior |
-| [06 — Employee permissions](06-employee-permissions.md) | Linux employee permissions and example Ansible automation | id, getent, stat, sudo -l; original playbook pending |
+| [06 — Employee permissions](06-employee-permissions.md) | Linux employee permissions and example Ansible automation | id, getent, stat, sudo -l |
 
 ## End-to-end work
 1. Prepared an isolated Ansible runtime.
@@ -30,4 +30,4 @@ Ubuntu 22.04.5 control node; system Python 3.10; Ansible 14.7.0 / ansible-core 2
 Each section includes relevant code, commands, validation and results without unnecessary line-by-line explanation. For each lab, cover **goal → code → execution → validation → outcome**. Original long-form learning notes remain at `month_1/week_4/`.
 
 ## Verified vs illustrative
-Local Nginx deployment, template validation and reload were observed in the training run. Local/partner connectivity and delegation were exercised. Some code in this folder is a representative reconstruction of practiced concepts rather than a verbatim copy of the local lab repository. The original employee-permission YAML is not available in this GitHub branch and is clearly identified separately.
+Local Nginx deployment, template validation and reload were observed in the training run. Local/partner connectivity and delegation were exercised. Some examples in this folder illustrate practiced concepts; the employee-permission section contains the supplied lab playbook with corrected YAML formatting. The employee-permission section includes the complete lab playbook with corrected YAML formatting.
