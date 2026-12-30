@@ -87,7 +87,7 @@ server {
 Demonstrated `{{ }}` expressions, `{% if %}`, `{% for %}`, `join` and `bool` filters. `server_name` matches hostnames but does not create DNS records.
 
 ## Lab 3: Deploy, validate and recover
-The following shows the core deployment block and rescue logic. It is a presentation-oriented version of the lab's implementation, not a complete standalone playbook; combine with the preceding play's variables and tasks.
+The following shows the core deployment block and rescue logic. It is a condensed version of the lab's implementation, not a complete standalone playbook; combine with the preceding play's variables and tasks.
 
 ```yaml
     - name: Check existing configuration
