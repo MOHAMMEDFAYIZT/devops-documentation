@@ -1,28 +1,33 @@
-# Week 4 — Ansible Automation | Mentor Review
+# Week 4 — Ansible: Practical Mentor Presentation
 
-## Overview
-This week focused on moving from manual Linux administration to reusable, controlled Ansible automation. The practical work covered local/remote host management, configuration deployment, reusable roles, scheduled system operations, and execution control.
+## Weekly objective
+Automate repeatable Linux administration using Ansible, progressing from host connectivity and basic playbooks to configurable Nginx deployment, reusable roles, system automation and execution strategies.
 
-## Work completed
-| Area | Practical work | Key outcome |
+## Lab environment
+Ubuntu 22.04.5 control node; system Python 3.10; Ansible 14.7.0 / ansible-core 2.21.7 in a pipx environment using Python 3.12 installed with uv. Managed nodes: localhost and a partner laptop over SSH. Nginx lab used port 8085 to avoid interfering with EmployeeHub on port 80.
+
+## Demonstration index
+
+| Section | Labs / code demonstrated | Evidence to show |
 |---|---|---|
-| Ansible setup | Installed Ansible through pipx with Python 3.12 managed using uv | Isolated automation tooling from system Python |
-| Inventory and access | Configured localhost and partner host, SSH connectivity, Vault-encrypted host variables | Reusable host targeting and credential handling |
-| Linux permissions | Practiced user/group access, sudo rules and permission concepts | Understood least-privilege administration |
-| Nginx deployment | Automated package, service, Jinja2 config, validation and rollback | Repeatable configuration deployment |
-| Reusable structure | Organized Nginx automation into roles and task files | Easier maintenance and reuse |
-| System automation | Deployed a health-check script, systemd oneshot unit and cron schedule | Periodic system checks managed as code |
-| Execution control | Practiced delegation, run_once, serial, forks and execution strategy | Understood host/task execution at scale |
+| [01 — Setup and fundamentals](01-environment-and-fundamentals.md) | Python/pipx/uv, inventory, ping, basic playbook, modules, ad-hoc commands | Version, inventory graph, ping, play recap |
+| [02 — Inventory and security](02-inventory-security-and-permissions.md) | Dynamic hosts, ansible.cfg, host/group vars, Vault, SSH, user/group/sudo examples | Inventory and Vault commands; user/group checks |
+| [03 — Nginx deployment](03-nginx-deployment.md) | OS conditions, template, handler, validation, backup, rescue/rollback | Generated Nginx config, nginx -t, curl, play recap |
+| [04 — Roles and system automation](04-roles-and-system-automation.md) | Role structure, import/include, tags, script + systemd + cron, cleanup | tree, journalctl, crontab, service execution |
+| [05 — Advanced execution](05-execution-and-outcomes.md) | delegate_to, run_once, serial, forks, strategy, throttle | Delegation output and host-batch behavior |
+| [06 — Employee permissions](06-employee-permissions.md) | Linux employee permissions and example Ansible automation | id, getent, stat, sudo -l; original playbook pending |
 
-## Presentation flow
-1. [Environment and Ansible fundamentals](01-environment-and-fundamentals.md)
-2. [Inventory, security and permissions](02-inventory-security-and-permissions.md)
-3. [Nginx configuration deployment](03-nginx-deployment.md)
-4. [Roles, task organization and system automation](04-roles-and-system-automation.md)
-5. [Advanced execution and outcomes](05-execution-and-outcomes.md)
-6. [Employee/user permission automation](06-employee-permissions.md)
+## End-to-end work
+1. Prepared an isolated Ansible runtime.
+2. Configured local and SSH-connected managed hosts with inventory and encrypted host variables.
+3. Practiced modules, variables, conditionals, loops, registers, facts, error handling and idempotence.
+4. Built dynamic Nginx configuration management with Jinja2, validation, handlers and recovery.
+5. Refactored automation into roles and task files.
+6. Deployed a periodic system health check with a shell script, systemd oneshot unit and cron.
+7. Tested host execution controls and delegation.
 
-## Main takeaway
-Ansible made repeated infrastructure operations declarative and largely idempotent. The most substantial lab was dynamic Nginx deployment with template generation, validation and attempted rollback; the system automation lab demonstrated script, systemd and cron integration.
+## Presentation strategy
+Walk through the actual code and commands in each file, not every individual YAML parameter. For each lab, explain **goal → code → execution → validation → outcome**. Original long-form learning notes remain at `month_1/week_4/`.
 
-> Scope: These are hands-on training exercises, not a claim of production deployment. See the original Week 4 files for expanded learning notes.
+## Verified vs illustrative
+Local Nginx deployment, template validation and reload were observed in the training run. Local/partner connectivity and delegation were exercised. Some code in this folder is a representative reconstruction of practiced concepts rather than a verbatim copy of the local lab repository. The original employee-permission YAML is not available in this GitHub branch and is clearly identified separately.
